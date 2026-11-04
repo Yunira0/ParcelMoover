@@ -18,7 +18,8 @@ import jwt from "jsonwebtoken";
 import prisma from "../lib/prisma";
 import { Prisma } from "../generated/prisma/client";
 import { revokeToken } from "../lib/tokenRevocation";
-import { ACCESS_TOKEN_AUDIENCE, CSRF_TOKEN_AUDIENCE, JWT_ALGORITHM, JWT_ISSUER } from "../utils/jwtConfig";
+import { ACCESS_TOKEN_AUDIENCE, JWT_ISSUER } from "../utils/jwtConfig";
+import { setCsrfCookie, signCsrfToken } from "../utils/csrfToken";
 import { flattenMulterFiles, secureUploadedFiles } from "../lib/secureUploadedFiles";
 import { adminBranchScopeIds } from "../lib/branchScope";
 
@@ -301,19 +302,7 @@ export const login = async (req: Request, res: Response) => {
     }
 
     const result = await loginUser({ email, password });
-    // const csrfToken = crypto.randomBytes(32).toString("hex");
-    const secret = process.env.CSRF_SECRET;
-
-    if (!secret) {
-      throw new Error("CSRF_SECRET is not set");
-    }
-
-    const csrfToken = jwt.sign({ sub: result.user.id }, secret, {
-      expiresIn: "7d",
-      algorithm: JWT_ALGORITHM,
-      issuer: JWT_ISSUER,
-      audience: CSRF_TOKEN_AUDIENCE,
-    });
+    const csrfToken = signCsrfToken(result.user.id);
 
     // The rider app keeps its token for Authorization: Bearer. A cookie here
     // would replace a staff dashboard session on the same host (ports do not
@@ -331,13 +320,7 @@ export const login = async (req: Request, res: Response) => {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
       });
 
-      res.cookie("csrfToken", csrfToken, {
-        httpOnly: false,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-        path: "/",
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
+      setCsrfCookie(res, csrfToken);
     }
 
     return res.status(200).json({
@@ -1018,6 +1001,9 @@ export const changePasswordController = async (req: Request, res: Response) => {
         path: "/",
         maxAge: 7 * 24 * 60 * 60 * 1000,
       });
+      // Renew alongside the access cookie, or the CSRF cookie expires first
+      // and every write fails while reads keep working.
+      setCsrfCookie(res, signCsrfToken(userId));
     }
 
     // Mirrors login's response shape (top-level accessToken) so Bearer-only

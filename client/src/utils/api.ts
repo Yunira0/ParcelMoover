@@ -4,8 +4,9 @@ import axios from 'axios';
 function getCookie(name: string): string | null {
   const value = `; ${document.cookie}`;
   const parts = value.split(`; ${name}=`);
-  if (parts.length === 2) return parts.pop()?.split(';').shift() || null;
-  return null;
+  // A duplicate cookie must not read as "no cookie": take the first, which is
+  // the one the server's cookie parser reads too.
+  return parts[1]?.split(';')[0] || null;
 }
 
 const api = axios.create({
@@ -58,6 +59,13 @@ api.interceptors.response.use(
     const status = error.response?.status;
     const message = error.response?.data?.message;
     const requestUrl: string = error.config?.url ?? '';
+
+    // The server reissues a missing CSRF cookie on the rejected response, and the
+    // request never reached its handler, so replaying it once is safe.
+    if (status === 403 && message === 'Invalid CSRF Token' && error.config && !error.config._csrfRetried) {
+      error.config._csrfRetried = true;
+      return api.request(error.config);
+    }
 
     if (status === 403 && message === 'Password change required before continuing') {
       try {

@@ -4,6 +4,7 @@ import prisma from '../lib/prisma';
 import { AppError } from '../utils/AppError';
 import { isIssuedBeforeUserRevocation, isTokenRevoked } from '../lib/tokenRevocation';
 import { ACCESS_TOKEN_AUDIENCE, JWT_ISSUER } from '../utils/jwtConfig';
+import { setCsrfCookie, signCsrfToken } from '../utils/csrfToken';
 import { timeAuthentication } from '../lib/requestPerformance';
 import { readAppClient } from '../services/analytics/client';
 import { recordUserActivity } from '../services/analytics/track';
@@ -136,6 +137,13 @@ async function authenticateRequest(req: Request, res: Response, next: NextFuncti
             if (!PASSWORD_CHANGE_ALLOWLIST.has(path)) {
                 throw new AppError(403, "You must change your password before continuing");
             }
+        }
+
+        // A valid cookie session with no CSRF cookie could otherwise never write
+        // again, not even to log out. Reissuing is safe: another site can't read
+        // the cookie to copy it into the X-CSRF-Token header.
+        if (!authHeader?.startsWith('Bearer ') && !req.cookies?.csrfToken) {
+            setCsrfCookie(res, signCsrfToken(user.id));
         }
 
         recordUserActivity(user.id, req.user.roles, readAppClient(req));
