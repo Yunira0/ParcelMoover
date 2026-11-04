@@ -19,7 +19,7 @@ import { authMiddleware } from "../auth.middleware";
 import prisma from "../../lib/prisma";
 import { isTokenRevoked, isIssuedBeforeUserRevocation } from "../../lib/tokenRevocation";
 import { recordUserActivity } from "../../services/analytics/track";
-import { ACCESS_TOKEN_AUDIENCE, JWT_ISSUER } from "../../utils/jwtConfig";
+import { ACCESS_TOKEN_AUDIENCE, CSRF_TOKEN_AUDIENCE, JWT_ISSUER } from "../../utils/jwtConfig";
 
 const JWT_SECRET = "test-jwt-secret";
 
@@ -43,6 +43,7 @@ function makeRes() {
     return res as Response;
   }) as unknown as Response["json"];
   res.clearCookie = vi.fn(() => res as Response) as unknown as Response["clearCookie"];
+  res.cookie = vi.fn(() => res as Response) as unknown as Response["cookie"];
   return res as Response & { statusCode?: number; body?: unknown };
 }
 
@@ -66,9 +67,11 @@ const activeUser = {
 
 describe("authMiddleware", () => {
   const originalJwtSecret = process.env.JWT_SECRET;
+  const originalCsrfSecret = process.env.CSRF_SECRET;
 
   beforeEach(() => {
     process.env.JWT_SECRET = JWT_SECRET;
+    process.env.CSRF_SECRET = "test-csrf-secret";
     mockedIsTokenRevoked.mockResolvedValue(false);
     mockedIsIssuedBeforeUserRevocation.mockResolvedValue(false);
     mockedPrisma.users.findFirst.mockResolvedValue(activeUser);
@@ -77,7 +80,58 @@ describe("authMiddleware", () => {
 
   afterEach(() => {
     process.env.JWT_SECRET = originalJwtSecret;
+    process.env.CSRF_SECRET = originalCsrfSecret;
     vi.restoreAllMocks();
+  });
+
+  it("reissues a missing CSRF cookie bound to the signed-in user", async () => {
+    const req = makeReq({ cookies: { accessToken: signAccessToken({ id: "user-1", jti: "jti-1" }) } });
+    const res = makeRes();
+    const next = vi.fn();
+
+    await authMiddleware(req, res, next);
+
+    expect(next).toHaveBeenCalledWith();
+    expect(res.cookie).toHaveBeenCalledTimes(1);
+    const [name, token] = (res.cookie as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, string];
+    expect(name).toBe("csrfToken");
+    expect(jwt.verify(token, "test-csrf-secret", { issuer: JWT_ISSUER, audience: CSRF_TOKEN_AUDIENCE })).toMatchObject({
+      sub: "user-1",
+    });
+  });
+
+  it("leaves an existing CSRF cookie alone", async () => {
+    const req = makeReq({
+      cookies: { accessToken: signAccessToken({ id: "user-1", jti: "jti-1" }), csrfToken: "existing" },
+    });
+    const res = makeRes();
+    const next = vi.fn();
+
+    await authMiddleware(req, res, next);
+
+    expect(next).toHaveBeenCalledWith();
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+
+  it("never sets a CSRF cookie for a Bearer client", async () => {
+    const token = signAccessToken({ id: "user-1", jti: "jti-1" });
+    const req = makeReq({ headers: { authorization: `Bearer ${token}` } });
+    const res = makeRes();
+    const next = vi.fn();
+
+    await authMiddleware(req, res, next);
+
+    expect(next).toHaveBeenCalledWith();
+    expect(res.cookie).not.toHaveBeenCalled();
+  });
+
+  it("does not reissue a CSRF cookie for a rejected session", async () => {
+    const req = makeReq({ cookies: { accessToken: "not-a-real-jwt" } });
+    const res = makeRes();
+
+    await authMiddleware(req, res, vi.fn());
+
+    expect(res.cookie).not.toHaveBeenCalled();
   });
 
   it("returns 401 when no token is provided", async () => {
