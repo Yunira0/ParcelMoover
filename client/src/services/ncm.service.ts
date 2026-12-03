@@ -1,5 +1,7 @@
 import api from '../utils/api';
 
+export const CARRIER_HANDOFF_TIMEOUT_MS = 120_000;
+
 // NCM (Nepal Can Move) — the 3PL that carries outside-valley parcels.
 
 export interface NcmBranch {
@@ -22,6 +24,7 @@ export interface NcmHandoffResult {
 export const handoffToNcm = async (
   parcelIds: string[],
 ): Promise<{ success: boolean; message: string; data: NcmHandoffResult[] }> => {
-  const response = await api.post('/ncm/handoff', { parcelIds });
+  // One NCM call per parcel, each up to 10s server-side: the default 20s cuts it off.
+  const response = await api.post('/ncm/handoff', { parcelIds }, { timeout: CARRIER_HANDOFF_TIMEOUT_MS });
   return response.data;
 };

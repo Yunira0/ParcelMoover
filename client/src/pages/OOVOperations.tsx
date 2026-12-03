@@ -480,13 +480,18 @@ const OOVOperations: React.FC = () => {
       // Earlier batches are committed independently. Refresh before showing a
       // later-batch failure so the table never keeps showing stale Transit rows.
       await loadOovOrders();
-      const message =
-        typeof err === 'object' &&
-        err !== null &&
-        'response' in err &&
-        typeof (err as { response?: { data?: { message?: unknown } } }).response?.data?.message === 'string'
-          ? (err as { response: { data: { message: string } } }).response.data.message
-          : 'Failed to change order status.';
+      const e = err as { code?: string; response?: { data?: { message?: unknown } } } | null;
+      const serverMessage = e?.response?.data?.message;
+      // A timed-out handoff keeps running on the server, so the parcels may
+      // already be with the carrier - say so instead of a bare failure.
+      const timedOut = e?.code === 'ECONNABORTED' || e?.code === 'ETIMEDOUT';
+      const message = typeof serverMessage === 'string'
+        ? serverMessage
+        : timedOut && isDispatchAction && dispatchMethod !== 'manifest'
+          ? `${dispatchMethod === 'tpl' ? 'NCM' : 'Upaya'} is taking too long to respond. Check the In Transit tab before retrying - the orders may already be handed off.`
+          : timedOut
+            ? 'The server is taking too long to respond. Refresh and check the orders before retrying.'
+            : 'Failed to change order status.';
       setActionError(message);
     } finally {
       submitting.current = false;

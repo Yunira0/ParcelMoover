@@ -1,4 +1,5 @@
 import api from '../utils/api';
+import { CARRIER_HANDOFF_TIMEOUT_MS } from './ncm.service';
 
 export interface UpayaHandoffResultItem {
   parcelId: string;
@@ -23,7 +24,7 @@ export interface UpayaParcelInfo {
 export const handoffParcelsToUpaya = async (
   parcelIds: string[],
 ): Promise<{ success: boolean; message: string; data: UpayaHandoffResultItem[] }> => {
-  const response = await api.post('/upaya/handoff', { parcelIds });
+  const response = await api.post('/upaya/handoff', { parcelIds }, { timeout: CARRIER_HANDOFF_TIMEOUT_MS });
   return response.data;
 };
 
