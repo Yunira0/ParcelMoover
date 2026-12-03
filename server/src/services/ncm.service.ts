@@ -319,19 +319,30 @@ async function bumpDailyCreateCounter(): Promise<void> {
   }
 }
 
-// The mock's webhook registration lives in that process's memory and is lost
-// every time it restarts (a real NCM registration would normally be a one-time
-// setup, but re-asserting it before every handoff costs one cheap idempotent
-// call and guarantees status webhooks keep flowing without a manual step).
-// Never blocks a handoff — if NCM/the mock is briefly unreachable, orders
-// still get created and reconciliation catches up later.
+// Re-asserts our webhook URL with NCM so status pushes keep flowing without a
+// manual step (the mock forgets it on restart). Remembered for a few hours per
+// URL: NCM is slow, and calling it before every handoff pushed the dashboard
+// request past its timeout. Never blocks a handoff; reconciliation catches up.
+const WEBHOOK_REGISTERED_KEY_PREFIX = "ncm:webhook-registered:";
+const WEBHOOK_REGISTERED_TTL_SECONDS = 6 * 60 * 60;
+
 function resolveWebhookBaseUrl(): string {
   return process.env.NCM_WEBHOOK_BASE_URL || `http://localhost:${process.env.PORT || 3000}`;
 }
 
 async function ensureWebhookRegistered(): Promise<void> {
+  const baseUrl = resolveWebhookBaseUrl();
+  const key = `${WEBHOOK_REGISTERED_KEY_PREFIX}${baseUrl}`;
   try {
-    await registerNcmWebhook(resolveWebhookBaseUrl());
+    if (await redis.get(key)) return;
+  } catch (error) {
+    console.error("[NCM] webhook registration cache read failed:", error);
+  }
+  try {
+    await registerNcmWebhook(baseUrl);
+    await redis.set(key, "1", "EX", WEBHOOK_REGISTERED_TTL_SECONDS).catch((error) => {
+      console.error("[NCM] webhook registration cache write failed:", error);
+    });
   } catch (error) {
     console.error("[NCM] auto webhook registration failed (continuing with handoff):", error);
   }
