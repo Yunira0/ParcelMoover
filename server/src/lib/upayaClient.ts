@@ -70,7 +70,7 @@ export async function upayaFetch<T = any>(path: string, options: UpayaRequestOpt
           continue;
         }
         throw new AppError(
-          response.status >= 400 && response.status < 500 ? 502 : response.status,
+          503,
           formatUpayaError(json, response.status, text),
           "UPAYA_ERROR",
           response.status === 429 ? parseRetryAfterSeconds(response) : undefined,
@@ -84,14 +84,14 @@ export async function upayaFetch<T = any>(path: string, options: UpayaRequestOpt
       lastError = error;
       if (attempt === 0 && retryOnce) continue;
       const message = error instanceof Error ? error.message : String(error);
-      throw new AppError(502, `Upaya request failed: ${message}`, "UPAYA_UNREACHABLE");
+      throw new AppError(503, `Upaya request failed: ${message}`, "UPAYA_UNREACHABLE");
     } finally {
       clearTimeout(timer);
     }
   }
 
   const message = lastError instanceof Error ? lastError.message : String(lastError);
-  throw new AppError(502, `Upaya request failed: ${message}`, "UPAYA_UNREACHABLE");
+  throw new AppError(503, `Upaya request failed: ${message}`, "UPAYA_UNREACHABLE");
 }
 
 function parseRetryAfterSeconds(response: Response): number | undefined {
