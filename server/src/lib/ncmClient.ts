@@ -68,8 +68,10 @@ export async function ncmFetch<T = any>(path: string, options: NcmRequestOptions
           lastError = new Error(`NCM ${response.status}: ${text.slice(0, 200)}`);
           continue;
         }
+        // Never 502/504: Cloudflare swaps those for its own page and the
+        // dashboard loses NCM's reason. 503 passes through with our message.
         throw new AppError(
-          response.status >= 400 && response.status < 500 ? 502 : response.status,
+          503,
           formatNcmError(json, response.status),
           "NCM_ERROR",
           response.status === 429 ? parseRetryAfterSeconds(response, json) : undefined,
@@ -83,14 +85,14 @@ export async function ncmFetch<T = any>(path: string, options: NcmRequestOptions
       lastError = error;
       if (attempt === 0 && retryOnce) continue;
       const message = error instanceof Error ? error.message : String(error);
-      throw new AppError(502, `NCM request failed: ${message}`, "NCM_UNREACHABLE");
+      throw new AppError(503, `NCM request failed: ${message}`, "NCM_UNREACHABLE");
     } finally {
       clearTimeout(timer);
     }
   }
 
   const message = lastError instanceof Error ? lastError.message : String(lastError);
-  throw new AppError(502, `NCM request failed: ${message}`, "NCM_UNREACHABLE");
+  throw new AppError(503, `NCM request failed: ${message}`, "NCM_UNREACHABLE");
 }
 
 // DRF's throttle response sends a standard `Retry-After` header, but NCM's
