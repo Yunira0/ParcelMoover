@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vendor app — center + nav & New order</title>
+<style>
+  :root{
+    --primary:#F26522; --primary-text:#C2511B; --primary-soft:rgba(242,101,34,.08);
+    --bg:#F3F4F6; --surface:#fff; --elevated:#E5E7EB; --border:#D1D5DB; --text:#030712; --muted:#4B5563;
+    --success:#15803D; --success-bg:rgba(21,128,61,.1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#E9EAEE;color:var(--text);font-weight:500;font-size:14px;padding:32px 24px 48px}
+  h1{font-size:20px;font-weight:700;margin-bottom:4px}
+  .sub{color:var(--muted);margin-bottom:28px;max-width:900px;line-height:1.5}
+  .frames{display:flex;gap:36px;flex-wrap:wrap;align-items:flex-start}
+  .frame-wrap{display:flex;flex-direction:column;gap:12px}
+  .cap{font-size:13px;color:var(--muted)} .cap b{color:var(--text)}
+  .phone{width:360px;height:760px;background:var(--bg);border-radius:40px;border:10px solid #111;position:relative;overflow:hidden;display:flex;flex-direction:column}
+  .status{height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600;background:var(--surface)}
+  .scroll{flex:1;overflow:hidden;padding:16px;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px}
+  .pad{padding:14px}
+  .muted{color:var(--muted)}
+  .row{display:flex;justify-content:space-between;align-items:center}
+  svg{display:block}
+
+  /* Home */
+  .greet{background:var(--surface);padding:6px 16px 14px;border-bottom:1px solid var(--border)}
+  .greet .hi{font-size:13px;color:var(--muted)} .greet .name{font-size:20px;font-weight:700}
+  .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{padding:12px} .stat .n{font-size:20px;font-weight:700;margin-top:2px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:600}
+
+  /* Tab bar */
+  .tabbar{position:relative;height:72px;background:var(--surface);border-top:1px solid var(--border);display:grid;grid-template-columns:repeat(5,1fr);align-items:end;padding-bottom:10px}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:var(--muted)}
+  .tab.on{color:var(--primary-text)}
+  .tab.center{position:relative;color:var(--primary-text);font-weight:600}
+  .fab{position:absolute;left:50%;top:-30px;transform:translateX(-50%);width:62px;height:62px;border-radius:50%;background:var(--primary);
+       border:5px solid var(--surface);box-shadow:0 6px 14px rgba(242,101,34,.35),0 -1px 0 var(--border);display:grid;place-items:center}
+  .fab::before{content:"";position:absolute;inset:-6px;border-radius:50%;border-top:1px solid var(--border);clip-path:inset(0 0 55% 0)}
+  .tab.center .lbl{margin-top:32px}
+
+  /* Form */
+  .sheet-head{background:var(--surface);border-bottom:1px solid var(--border);height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 8px 0 16px}
+  .sheet-head .t{font-size:17px;font-weight:700}
+  .iconbtn{width:40px;height:40px;border-radius:12px;display:grid;place-items:center}
+  .sec-title{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:2px 2px -6px}
+  .field{border:1px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--surface)}
+  .field .l{font-size:11.5px;color:var(--muted)} .field .v{font-size:15px;margin-top:1px}
+  .field .ph{color:#9CA3AF}
+  .field.focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+  .stack{display:flex;flex-direction:column;gap:10px}
+  .two{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+  .route{display:flex;gap:12px;align-items:stretch}
+  .dots{display:flex;flex-direction:column;align-items:center;padding:16px 0}
+  .dot{width:10px;height:10px;border-radius:50%;border:2px solid var(--muted)} .dot.o{border-color:var(--primary);background:var(--primary)}
+  .vline{flex:1;width:2px;background:repeating-linear-gradient(var(--border) 0 4px,transparent 4px 8px);margin:3px 0}
+  .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--elevated);border-radius:12px;padding:3px}
+  .seg.three{grid-template-columns:1fr 1fr 1fr}
+  .seg div{text-align:center;padding:8px 0;border-radius:9px;font-size:13px;color:var(--muted)}
+  .seg .on{background:var(--surface);color:var(--text);font-weight:600;border:1px solid var(--border)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--border);border-radius:999px;padding:6px 11px;font-size:12.5px;background:var(--surface)}
+  .chip.on{border-color:var(--primary);color:var(--primary-text);background:var(--primary-soft)}
+  .stepper{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--border);border-radius:12px;padding:4px}
+  .stepper .b{width:34px;height:34px;border-radius:9px;background:var(--elevated);display:grid;place-items:center;font-size:18px}
+  .stepper .mid{text-align:center} .stepper .mid .l{font-size:11px;color:var(--muted)} .stepper .mid .v{font-size:15px}
+  .cod .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .expander{display:flex;justify-content:space-between;align-items:center;padding:14px;color:var(--primary-text);font-weight:700}
+  .bottombar{background:var(--surface);border-top:1px solid var(--border);padding:12px 16px 18px;display:flex;flex-direction:column;gap:10px}
+  .btn{height:50px;border-radius:12px;background:var(--primary);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center}
+  .charge .amt{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+  .link{color:var(--primary-text);font-weight:600;font-size:13px}
+  .breakdown{border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+
+  /* spec */
+  .spec{width:360px;display:flex;flex-direction:column;gap:14px}
+  .zoom{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:44px 0 0;overflow:hidden}
+  .zoom .tabbar{border-radius:0}
+  .notes{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px;line-height:1.55}
+  .notes h3{font-size:14px;margin-bottom:8px}
+  .notes li{margin-left:18px;color:var(--muted)} .notes li b{color:var(--text)}
+</style>
+</head>
+<body>
+<h1>Vendor app — center “+” nav and redesigned New order</h1>
+<p class="sub">A raised orange + button sits in the middle of the tab bar on every tab, so creating an order is one tap from anywhere. The form opens as a full-screen sheet, ordered the way vendors fill it: who → where → parcel → charge.</p>
+
+<div class="frames">
+
+  <!-- 1. Home with nav -->
+  <div class="frame-wrap">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="greet"><div class="hi">Good morning</div><div class="name">Himalayan Threads</div></div>
+      <div class="scroll">
+        <div class="card pad">
+          <div class="muted">COD paid this month</div>
+          <div class="big">Rs 1,84,250</div>
+          <div style="margin-top:8px"><span class="pill" style="background:var(--success-bg);color:var(--success)">Last paid Rs 42,300 · 2 Dec</span></div>
+        </div>
+        <div class="grid">
+          <div class="card stat"><div class="muted">In transit</div><div class="n">38</div></div>
+          <div class="card stat"><div class="muted">Delivered</div><div class="n">212</div></div>
+          <div class="card stat"><div class="muted">Pickup pending</div><div class="n">7</div></div>
+          <div class="card stat"><div class="muted">Returns</div><div class="n">4</div></div>
+        </div>
+        <div class="card pad">
+          <div class="row"><b>Recent orders</b><span class="link">See all</span></div>
+          <div class="muted" style="margin-top:10px;line-height:1.9">PM-48213 · Kathmandu<br>PM-48207 · Pokhara<br>PM-48199 · Butwal</div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</div>
+        <div class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Orders</div>
+        <div class="tab center">
+          <div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div>
+          <span class="lbl">New order</span>
+        </div>
+        <div class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h2M3 9h15V6"/></svg>Finance</div>
+        <div class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</div>
+      </div>
+    </div>
+    <div class="cap"><b>1 · Tab bar.</b> Home · Orders · <b>+</b> · Finance · More. Support moves into More.</div>
+  </div>
+
+  <!-- 2. New order form -->
+  <div class="frame-wrap">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="sheet-head">
+        <span class="t">New order</span>
+        <div class="iconbtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#030712" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+      </div>
+      <div class="scroll" style="gap:16px">
+        <div class="sec-title">Customer</div>
+        <div class="card pad stack">
+          <div class="field focus"><div class="l">Phone</div><div class="v">98412 34567</div></div>
+          <div class="field"><div class="l">Name</div><div class="v">Sita Shrestha</div></div>
+          <div class="field"><div class="l">Address</div><div class="v ph">Street, tole, landmark</div></div>
+        </div>
+
+        <div class="sec-title">Route</div>
+        <div class="card pad route">
+          <div class="dots"><div class="dot"></div><div class="vline"></div><div class="dot o"></div></div>
+          <div class="stack" style="flex:1">
+            <div style="padding:6px 0"><div class="muted" style="font-size:11.5px">From</div><div>Kathmandu (Teku)</div></div>
+            <div class="field"><div class="l">To</div><div class="v ph">Search branch or area</div></div>
+          </div>
+        </div>
+
+        <div class="sec-title">Parcel</div>
+        <div class="card pad stack">
+          <div class="seg"><div class="on">Home delivery</div><div>Branch pickup</div></div>
+          <div class="two">
+            <div class="field cod"><div class="l">COD amount</div><div class="v">Rs 2,450</div></div>
+            <div class="stepper"><div class="b">−</div><div class="mid"><div class="l">Weight</div><div class="v">2 kg</div></div><div class="b">+</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="bottombar">
+        <div class="row charge"><span class="muted">Delivery charge</span><span class="amt">Rs 150</span></div>
+        <div class="btn">Create order</div>
+      </div>
+    </div>
+    <div class="cap"><b>2 · New order (top).</b> Phone first, so a repeat customer can fill name + address.</div>
+  </div>
+
+  <!-- 3. Form scrolled -->
+  <div class="frame-wrap">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+      <div class="sheet-head">
+        <span class="t">New order</span>
+        <div class="iconbtn"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#030712" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+      </div>
+      <div class="scroll" style="gap:16px">
+        <div class="card pad stack">
+          <div class="muted" style="font-size:12px">Order type</div>
+          <div class="seg three"><div class="on">Delivery</div><div>Exchange</div><div>Return</div></div>
+          <div class="muted" style="font-size:12px;margin-top:4px">Instruction</div>
+          <div class="chips">
+            <span class="chip on">Cannot open</span><span class="chip">Can open</span><span class="chip on">Call first</span><span class="chip">Fragile</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="expander"><span>More details</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C2511B" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg></div>
+          <div class="pad stack" style="padding-top:0">
+            <div class="field"><div class="l">Alternate phone</div><div class="v ph">Optional</div></div>
+            <div class="field"><div class="l">Item value</div><div class="v ph">Rs 0</div></div>
+            <div class="field"><div class="l">Package description</div><div class="v ph">Optional</div></div>
+            <div class="field"><div class="l">Remarks</div><div class="v ph">Optional</div></div>
+          </div>
+        </div>
+
+        <div class="card expander" style="padding:14px">
+          <span style="display:flex;gap:8px;align-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C2511B" stroke-width="2"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg>Voucher</span>
+          <span class="muted" style="font-weight:500">SAVE20 · −Rs 30</span>
+        </div>
+      </div>
+      <div class="bottombar">
+        <div class="breakdown">
+          <div class="row"><span class="muted">Base charge</span><span>Rs 150</span></div>
+          <div class="row"><span class="muted">Weight surcharge</span><span>Rs 30</span></div>
+          <div class="row"><span class="muted">Voucher</span><span style="color:var(--success)">− Rs 30</span></div>
+        </div>
+        <div class="row charge"><span class="muted">Delivery charge <span class="link">Hide</span></span><span class="amt">Rs 150</span></div>
+        <div class="btn">Create order</div>
+      </div>
+    </div>
+    <div class="cap"><b>3 · New order (bottom).</b> Optional fields fold away; charge breakdown opens from the bar.</div>
+  </div>
+
+  <!-- 4. Spec -->
+  <div class="spec">
+    <div class="zoom">
+      <div class="tabbar" style="border-top:1px solid var(--border)">
+        <div class="tab on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</div>
+        <div class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Orders</div>
+        <div class="tab center"><div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div><span class="lbl">New order</span></div>
+        <div class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12.5h2M3 9h15V6"/></svg>Finance</div>
+        <div class="tab"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>More</div>
+      </div>
+    </div>
+    <div class="notes">
+      <h3>The + button</h3>
+      <ul>
+        <li><b>62px circle</b>, <code>#F26522</code>, white + (Ionicons <code>add</code>, 28px)</li>
+        <li><b>Hangs 30px above</b> the bar, with a 5px white ring so it reads as cut into the bar</li>
+        <li>Soft orange shadow — the one elevated element; cards stay border-only</li>
+        <li>Label “New order” under it in <code>#C2511B</code></li>
+        <li>Opens the form as a <b>modal sheet</b> (slides up, ✕ to close), not a tab</li>
+        <li>Press: scales to 0.94 + light haptic</li>
+        <li>Hidden for staff without <code>ORDER_ACCESS</code>; the bar falls back to 4 tabs</li>
+      </ul>
+      <h3 style="margin-top:14px">Form changes</h3>
+      <ul>
+        <li>Order: Customer → Route → Parcel → instruction</li>
+        <li>Phone first; known customers can prefill</li>
+        <li>Segmented controls for service and order type</li>
+        <li>Weight stepper (0.5 kg steps), big COD field</li>
+        <li>Short instruction chips</li>
+        <li>Optional fields under “More details”</li>
+        <li>Sticky charge + one Create button; tap to see breakdown</li>
+        <li>“Create Order” header button on Orders goes away</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</body>
+</html>
