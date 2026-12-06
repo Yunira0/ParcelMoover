@@ -197,6 +197,14 @@ async function _createOrderImpl(
   // scoping already enforced on the vendor list / dashboard / tickets.
   const isSalesActor = actor.roles.includes("sales") && !isStaffActor(actor);
 
+  // A sales rep only ever books orders for one of their own vendors. Without a
+  // vendor the order would save with vendor_id null - invisible to every
+  // vendor and to the rep's own (vendor-scoped) order list - so refuse it
+  // rather than orphan it. Covers single create and bulk import alike.
+  if (isSalesActor && !ownVendorId && !data.vendorId) {
+    throw new AppError(400, "Select one of your vendors to create this order");
+  }
+
   // Hub inheritance: a plain/branch admin's orders always originate from that
   // admin's own hub. A super_admin (or vendor) order otherwise picks up from
   // the attached vendor's own hub - where the parcel physically is - not a UI

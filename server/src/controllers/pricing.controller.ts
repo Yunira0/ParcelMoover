@@ -164,6 +164,14 @@ export async function getVendorQuoteController(req: Request, res: Response) {
         where: { id: vendorId, deleted_at: null },
         select: RATE_SELECT,
       });
+    } else if (req.user!.roles.includes("sales") && typeof vendorId === "string" && vendorId) {
+      // A sales rep previews prices only for vendors they own - the same
+      // sales_user_id scope order creation enforces. Anyone else's vendor
+      // resolves to null and gets the 400 below.
+      vendor = await prisma.vendors.findFirst({
+        where: { id: vendorId, deleted_at: null, sales_user_id: req.user!.id },
+        select: RATE_SELECT,
+      });
     }
 
     const rateType = (vendor?.rate_type as RateType) ?? null;

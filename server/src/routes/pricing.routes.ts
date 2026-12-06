@@ -79,7 +79,9 @@ pricingRouter.put(
 pricingRouter.get(
   "/quote",
   authMiddleware,
-  authorizeRoles("super_admin", "admin", "vendor", "vendor_staff"),
+  // Sales can book orders for their own vendors (orders/create), so they need
+  // the same price preview; the controller limits them to vendors they own.
+  authorizeRoles("super_admin", "admin", "sales", "vendor", "vendor_staff"),
   requireStaffPermission("ORDER_ACCESS"),
   quoteLimiter,
   getVendorQuoteController,
