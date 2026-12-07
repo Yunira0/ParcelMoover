@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Parcel Moover Staff",
+    "slug": "parcelmoover-staff",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "parcelmoover-staff",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.parcelmoover.staff",
+      "buildNumber": "1"
+    },
+    "android": {
+      "package": "com.parcelmoover.staff",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#FFFFFF",
+          "image": "./assets/images/logo-icon.png",
+          "imageWidth": 140
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Parcel Moover Staff uses the camera to scan parcel labels."
+        }
+      ]
+    ],
+    "experiments": {
+      "reactCompiler": true
+    }
+  }
+}
