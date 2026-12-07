@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Download, Printer, Search, X } from 'lucide-rea
 import Table from '../components/Table';
 import Button from '../components/Button';
 import SegmentedTabs from '../components/SegmentedTabs';
+import { StageTicketsButton, StageTicketsPanel, TICKETS_TAB, type TicketsTab } from '../components/operations/StageTickets';
 import PageHeader from '../components/PageHeader';
 import Pagination from '../components/Pagination';
 import StatusChip from '../components/StatusChip';
@@ -182,6 +183,7 @@ const ReturnOperations: React.FC = () => {
     const fromUrl = searchParams.get('tab');
     return fromUrl && fromUrl in TAB_LABELS ? (fromUrl as ReturnTab) : 'follow_up';
   });
+  const [ticketsView, setTicketsView] = useState(() => searchParams.get('view') === TICKETS_TAB);
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('search') || '');
   const [debouncedSearch, setDebouncedSearch] = useState(() => searchParams.get('search') || '');
   const pager = useCursorPagination();
@@ -391,8 +393,9 @@ const ReturnOperations: React.FC = () => {
     const next = new URLSearchParams();
     if (activeTab !== 'follow_up') next.set('tab', activeTab);
     if (debouncedSearch) next.set('search', debouncedSearch);
+    if (ticketsView) next.set('view', TICKETS_TAB);
     setSearchParams(next, { replace: true });
-  }, [activeTab, debouncedSearch, setSearchParams]);
+  }, [activeTab, debouncedSearch, ticketsView, setSearchParams]);
 
   // The server now returns exactly the active tab's, search-matched, single
   // page of rows - nothing left to re-filter client-side.
@@ -1084,15 +1087,24 @@ const ReturnOperations: React.FC = () => {
 
   return (
     <div className="return-operations-container">
-      <PageHeader title="Return" />
+      <PageHeader title="Return">
+        <StageTicketsButton category="return_request" active={ticketsView} onClick={() => setTicketsView((v) => !v)} />
+      </PageHeader>
 
-      <SegmentedTabs
+      {/* No parcel tab is selected while the tickets list is showing. */}
+      <SegmentedTabs<ReturnTab | TicketsTab>
         ariaLabel="Return operation filters"
-        value={activeTab}
-        onChange={setActiveTab}
+        value={ticketsView ? TICKETS_TAB : activeTab}
+        onChange={(tab) => {
+          setTicketsView(false);
+          if (tab !== TICKETS_TAB) setActiveTab(tab);
+        }}
         options={(Object.keys(TAB_LABELS) as ReturnTab[]).map((tab) => ({ value: tab, label: TAB_LABELS[tab], count: tabCounts[tab] }))}
       />
 
+      {ticketsView && <StageTicketsPanel category="return_request" />}
+
+      <div className="stage-orders-view" hidden={ticketsView}>
       {loadError && <p className="return-action-msg">{loadError}</p>}
 
       <div className="return-toolbar">
@@ -1314,6 +1326,7 @@ const ReturnOperations: React.FC = () => {
           onClose={() => setRemarkPopupOrder(null)}
         />
       )}
+      </div>
     </div>
   );
 };

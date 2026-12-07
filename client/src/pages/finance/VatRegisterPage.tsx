@@ -30,7 +30,8 @@ const VatRegisterPage: React.FC<{ kind: RegisterKind }> = ({ kind }) => {
     let active = true;
     getVatRegister(kind, year, month)
       .then((data) => { if (active) { setRegister(data); setError(''); } })
-      .catch((err) => { if (active) setError(apiErrorMessage(err, 'Could not load the register.')); })
+      // Clear the old register so its rows, totals and Excel aren't passed off as this period's.
+      .catch((err) => { if (active) { setRegister(null); setError(apiErrorMessage(err, 'Could not load the register.')); } })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [kind, year, month, reloadKey]);
@@ -82,7 +83,10 @@ const VatRegisterPage: React.FC<{ kind: RegisterKind }> = ({ kind }) => {
             />
           </label>
         </div>
-        <Button onClick={() => register && void downloadVatRegister(register)} disabled={!register || loading}>
+        <Button
+          onClick={() => register && downloadVatRegister(register).catch(() => setError('Could not download the Excel file. Try again.'))}
+          disabled={!register || loading}
+        >
           <Download size={16} />
           Download Excel
         </Button>

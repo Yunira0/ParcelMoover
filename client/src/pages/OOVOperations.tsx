@@ -11,6 +11,7 @@ import Table from '../components/Table';
 import Button from '../components/Button';
 import StatusChip from '../components/StatusChip';
 import SegmentedTabs from '../components/SegmentedTabs';
+import { StageTicketsButton, StageTicketsPanel, TICKETS_TAB, type TicketsTab } from '../components/operations/StageTickets';
 import PageHeader from '../components/PageHeader';
 import Pagination from '../components/Pagination';
 import QuickRemarkPopup from '../components/QuickRemarkPopup';
@@ -142,7 +143,8 @@ const OOVOperations: React.FC = () => {
   });
   // The tab bar carries two extra views for transit manifests, sitting between
   // the two parcel tabs. Only 'oov'/'dispatched' drive the parcel table below.
-  const [view, setView] = useState<'oov' | 'open_manifest' | 'received' | 'dispatched'>(() => {
+  const [view, setView] = useState<'oov' | 'open_manifest' | 'received' | 'dispatched' | TicketsTab>(() => {
+    if (searchParams.get('view') === TICKETS_TAB) return TICKETS_TAB;
     const fromUrl = searchParams.get('tab');
     return fromUrl === 'open_manifest' || fromUrl === 'received' || fromUrl === 'dispatched'
       ? fromUrl
@@ -226,8 +228,9 @@ const OOVOperations: React.FC = () => {
     const next = new URLSearchParams();
     if (activeTab !== 'oov') next.set('tab', activeTab);
     if (debouncedSearch) next.set('search', debouncedSearch);
+    if (view === TICKETS_TAB) next.set('view', TICKETS_TAB);
     setSearchParams(next, { replace: true });
-  }, [activeTab, debouncedSearch, setSearchParams]);
+  }, [activeTab, debouncedSearch, view, setSearchParams]);
 
   // Scanning several parcels in a row fires one debounced search per scan -
   // without this, a slower-to-resolve earlier request can land after a later
@@ -653,8 +656,15 @@ const OOVOperations: React.FC = () => {
   return (
     <div className="oov-operations-container">
       <Toast tone="error" message={actionError} onShown={() => setActionError('')} />
-      <PageHeader title="Transit Operations" />
+      <PageHeader title="Transit Operations">
+        <StageTicketsButton
+          category="delivery"
+          active={view === TICKETS_TAB}
+          onClick={() => setView(view === TICKETS_TAB ? activeTab : TICKETS_TAB)}
+        />
+      </PageHeader>
 
+      {/* No tab is selected while the tickets list is showing. */}
       <SegmentedTabs
         ariaLabel="Order operation filters"
         value={view}
@@ -670,7 +680,9 @@ const OOVOperations: React.FC = () => {
         ]}
       />
 
-      {isManifestView ? (
+      {view === TICKETS_TAB ? (
+        <StageTicketsPanel category="delivery" />
+      ) : isManifestView ? (
         <TransitManifestPanel statusFilter={view === 'received' ? 'received' : 'active'} />
       ) : (
       <>

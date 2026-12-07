@@ -578,10 +578,24 @@ export async function updateManagedUserProfile(
   });
 }
 
+// Accountants may read a vendor's profile (bank account, billing, rates) for
+// Vendor Management's read-only View page. Every write path still goes through
+// assertCanManageUsers, which refuses them, and other account types stay closed.
+async function detailReaderRoles(actorUserId: string, type: ManagedUserType) {
+  if (type === "vendor") {
+    const roles = (
+      await prisma.user_roles.findMany({ where: { user_id: actorUserId }, select: { roles: { select: { code: true } } } })
+    ).map((r) => r.roles.code);
+    if (roles.includes("accountant")) return roles;
+  }
+  return (await assertCanManageUsers(actorUserId, type)).roles;
+}
+
 // Full editable profile for the edit form, mapped to the create-form field names.
-// Contains bank/PAN/citizenship-level PII, so only admins may fetch it.
+// Contains bank/PAN/citizenship-level PII: admins (and sales for their own
+// vendors) may fetch it, plus accountants for vendors (see detailReaderRoles).
 export async function getManagedUserDetail(actorUserId: string, type: ManagedUserType, id: string) {
-  const { roles: actorRoles } = await assertCanManageUsers(actorUserId, type);
+  const actorRoles = await detailReaderRoles(actorUserId, type);
   if (type === "vendor") await assertSalesOwnsVendor(actorRoles, actorUserId, id);
   if (type === "vendor") await assertBranchAdminOwnsVendor(actorUserId, actorRoles, id);
   if (type === "rider") await assertBranchAdminOwnsRider(actorUserId, actorRoles, id);

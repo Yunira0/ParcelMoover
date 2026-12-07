@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Banner from '../components/Banner';
 import { apiErrorMessage } from '../utils/serverValidation';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, ShieldCheck, FolderOpen } from 'lucide-react';
+import { Plus, Search, ShieldCheck, FolderOpen, Download } from 'lucide-react';
 import Table, { TableRowActions } from '../components/Table';
 import { toBsDate } from '../utils/nepaliDate';
 import UserActionModal from '../components/UserActionModal';
@@ -13,7 +13,8 @@ import StatusChip from '../components/StatusChip';
 import Button from '../components/Button';
 import ToggleSwitch from '../components/ToggleSwitch';
 import UserDocumentsModal from '../components/UserDocumentsModal';
-import { getAdmins, updateAdminPermissions, updateAdminRole, updateUserStatus, ADMIN_PERMISSIONS } from '../services/users.service';
+import { getAdmins, getAllAdmins, updateAdminPermissions, updateAdminRole, updateUserStatus, ADMIN_PERMISSIONS } from '../services/users.service';
+import { downloadExcel } from '../utils/excel';
 import { getCurrentUserRoles, hasAdminPermission } from '../utils/auth';
 import '../components/Modal.css';
 import './AdminManagement.css';
@@ -68,6 +69,7 @@ const AdminManagement: React.FC = () => {
   const [statusError, setStatusError] = useState('');
   // A failed load must not look like an empty list.
   const [loadError, setLoadError] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   const loadAdmins = useCallback(async () => {
     try {
@@ -100,6 +102,51 @@ const AdminManagement: React.FC = () => {
   useEffect(() => {
     setPage(1);
   }, [searchQuery, filter]);
+
+  // Exports every admin matching the current filters, not just the visible
+  // page, with the table's columns minus Documents and Action (those are
+  // buttons, not data). Permissions only go in for super admins, matching
+  // who sees that column on screen.
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params: { search?: string; status?: string } = {};
+      if (searchQuery) params.search = searchQuery;
+      if (filter !== 'all') params.status = filter;
+      const res = await getAllAdmins(params);
+      if (!res?.success || !Array.isArray(res.data)) {
+        setStatusError('Could not load admins for the download. Please try again.');
+        return;
+      }
+      const headers = [
+        'SN', 'Employee ID', 'Name', 'Email', 'Phone', 'Location', 'Position', 'Joined (BS)',
+        ...(isSuperAdmin ? ['Permissions'] : []),
+        'Status',
+      ];
+      const rows = (res.data as AdminUser[]).map((a, index) => [
+        index + 1,
+        a.employeeId || '',
+        a.name,
+        a.email,
+        a.phone,
+        a.location,
+        a.position,
+        toBsDate(a.joined) || '',
+        ...(isSuperAdmin
+          ? [a.isSuperAdmin
+              ? 'Super Admin'
+              : (a.permissions ?? []).map((code) => PERMISSION_LABELS[code] ?? code).join(', ')]
+          : []),
+        a.status === 'active' ? 'Active' : 'Inactive',
+      ]);
+      await downloadExcel(filter === 'active' ? 'admins-active.xlsx' : 'admins.xlsx', 'Admins', headers, rows);
+    } catch (err) {
+      console.error('Failed to export admins:', err);
+      setStatusError('Could not download admins. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const openPermissions = (admin: AdminUser) => {
     setPermError('');
@@ -244,7 +291,11 @@ const AdminManagement: React.FC = () => {
               onAction: () => navigate('/admin/new'),
             }
           : {})}
-      />
+      >
+        <Button variant="secondary" onClick={handleExport} disabled={loading || exporting || total === 0}>
+          <Download size={16} /> {exporting ? 'Preparing…' : 'Download Excel'}
+        </Button>
+      </PageHeader>
 
       <div className="admin-filters">
         <SegmentedTabs

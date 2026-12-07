@@ -38,6 +38,8 @@ const EMPTY_SUMMARY: DashboardSummary = {
   today: {
     totalOrders: 0,
     delivered: 0,
+    deliveredInsideValley: 0,
+    deliveredOutsideValley: 0,
     deliveredAmount: 0,
     inTransit: 0,
     returns: 0,
@@ -76,6 +78,8 @@ const EMPTY_SUMMARY: DashboardSummary = {
     codFromBranches: 0,
     pendingDeliveryCharge: 0,
     deliveryCharge: 0,
+    insideValleyDeliveryCharge: 0,
+    outsideValleyDeliveryCharge: 0,
     progressPercent: 0,
     scopedToRider: false,
     lastAmount: 0,

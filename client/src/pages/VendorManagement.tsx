@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Search, ChevronDown, FolderOpen, ShieldCheck } from 'lucide-react';
+import { Plus, Search, ChevronDown, Eye, FolderOpen, ShieldCheck, Download } from 'lucide-react';
 import Table, { TableRowActions } from '../components/Table';
 import { toBsDate } from '../utils/nepaliDate';
 import UserActionModal from '../components/UserActionModal';
@@ -13,8 +13,9 @@ import Button from '../components/Button';
 import UserDocumentsModal from '../components/UserDocumentsModal';
 import VendorVolumeLimitPanel from '../components/vendor/VendorVolumeLimitPanel';
 import KycManagement from './KycManagement';
-import { getVendors, updateUserStatus } from '../services/users.service';
-import { isAdminSide, isSalesUser, hasAnyRole, getCurrentUser, hasAdminPermission } from '../utils/auth';
+import { getVendors, getAllVendors, updateUserStatus } from '../services/users.service';
+import { downloadExcel } from '../utils/excel';
+import { isAdminSide, isSalesUser, isAccountantUser, hasAnyRole, getCurrentUser, hasAdminPermission } from '../utils/auth';
 import './VendorManagement.css';
 import { Toast } from '../components/toast';
 
@@ -64,6 +65,8 @@ const VendorManagement: React.FC = () => {
   // Registration documents are PII; the /uploads route only serves them to
   // super_admin/admin, so sales never sees the column.
   const canViewDocuments = isAdmin;
+  // Accountants can't edit a vendor; View opens the edit page read-only.
+  const isAccountant = isAccountantUser();
   // KYC is the application a vendor account starts life as, so it lives here
   // as a second view rather than as a section of its own. Sales never sees it.
   const canReviewKyc = hasAdminPermission('KYC_ACCESS');
@@ -102,6 +105,7 @@ const VendorManagement: React.FC = () => {
   // freezing the rest of the table.
   const [statusSavingIds, setStatusSavingIds] = useState<Set<string>>(new Set());
   const [statusError, setStatusError] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   // Optimistic: the switch moves immediately and rolls back if the write fails,
   // matching how Rider and Admin management handle the same toggle.
@@ -157,6 +161,52 @@ const VendorManagement: React.FC = () => {
   useEffect(() => {
     loadVendors();
   }, [loadVendors]);
+
+  // Exports every vendor matching the current filters, not just the visible
+  // page, with the table's columns minus Documents and Action (those are
+  // buttons, not data). Orders are split into numeric columns so Excel can
+  // sum and sort them.
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params: { search?: string; status?: string; highVolume?: string } = {};
+      if (searchQuery) params.search = searchQuery;
+      if (activeStatus !== 'all') params.status = activeStatus;
+      if (filter === 'high-volume') params.highVolume = 'true';
+      const res = await getAllVendors(params);
+      if (!res?.success || !Array.isArray(res.data)) {
+        setStatusError('Could not load vendors for the download. Please try again.');
+        return;
+      }
+      const rows = (res.data as VendorUser[]).map((v, index) => [
+        index + 1,
+        vendorDisplayName(v),
+        v.client,
+        v.email,
+        v.phone,
+        v.location,
+        v.orders?.total ?? 0,
+        v.orders?.delivered ?? 0,
+        v.orders?.returned ?? 0,
+        v.codDue,
+        v.status === 'active' ? 'Active' : 'Inactive',
+        toBsDate(v.joined) || '',
+        toBsDate(v.lastOrderedDate) || '',
+      ]);
+      const headers = [
+        'SN', 'Vendor Name', 'Owner Name', 'Email', 'Phone', 'Location',
+        'Total Orders', 'Delivered', 'Returned', 'COD Due (Rs.)', 'Status',
+        'Joined (BS)', 'Last Ordered Date (BS)',
+      ];
+      const suffix = filter === 'high-volume' ? '-high-volume' : '';
+      await downloadExcel(`vendors${suffix}.xlsx`, 'Vendors', headers, rows);
+    } catch (err) {
+      console.error('Failed to export vendors:', err);
+      setStatusError('Could not download vendors. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // Reset to page 1 when filters change
   useEffect(() => {
@@ -231,6 +281,17 @@ const VendorManagement: React.FC = () => {
           ),
         }]
       : []),
+    ...(isAccountant
+      ? [{
+          header: 'ACTION',
+          accessor: (item: VendorUser) => (
+            <Button variant="outline" size="sm" onClick={() => navigate(`/vendors/${item.id}/view`)}>
+              <Eye size={14} />
+              View
+            </Button>
+          ),
+        }]
+      : []),
     ...(canEdit
       ? [{
           header: 'ACTION',
@@ -282,7 +343,13 @@ const VendorManagement: React.FC = () => {
         actionLabel={canCreate && view === 'vendors' ? 'Add new' : undefined}
         actionIcon={canCreate && view === 'vendors' ? <Plus size={16} /> : undefined}
         onAction={canCreate && view === 'vendors' ? () => navigate('/vendors/new') : undefined}
-      />
+      >
+        {view === 'vendors' && (
+          <Button variant="secondary" onClick={handleExport} disabled={loading || exporting || total === 0}>
+            <Download size={16} /> {exporting ? 'Preparing…' : 'Download Excel'}
+          </Button>
+        )}
+      </PageHeader>
 
       {(canReviewKyc || isSuperAdmin) && (
         <div className="vendor-views">

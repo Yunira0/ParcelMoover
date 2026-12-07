@@ -58,6 +58,13 @@
   line-height: 1.1;
 }
 
+/* One short line under a value (Delivered today: LD · OOV). */
+.overview-metric-breakdown {
+  color: var(--color-text-caption);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 .overview-metric-delta {
   display: inline-flex;

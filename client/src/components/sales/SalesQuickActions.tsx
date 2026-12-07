@@ -9,6 +9,12 @@ const SalesQuickActions: React.FC = () => {
 
   return (
     <div className="sales-quick-actions">
+      {/* Booked for one of the rep's own vendors - the vendor picker and the
+          server both limit it to vendors they own. */}
+      <Button variant="outline" onClick={() => navigate('/orders/create')}>
+        New Order
+        <Plus size={16} />
+      </Button>
       <Button variant="outline" onClick={() => navigate('/vendors/new')}>
         Add New Vendor
         <Plus size={16} />

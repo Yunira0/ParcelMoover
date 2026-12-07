@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import Banner from '../components/Banner';
 import { apiErrorMessage } from '../utils/serverValidation';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, FolderOpen } from 'lucide-react';
+import { Plus, Search, FolderOpen, Download } from 'lucide-react';
 import Table, { TableRowActions } from '../components/Table';
 import { toBsDate } from '../utils/nepaliDate';
 import UserActionModal from '../components/UserActionModal';
@@ -13,7 +13,8 @@ import StatusChip from '../components/StatusChip';
 import ToggleSwitch from '../components/ToggleSwitch';
 import Button from '../components/Button';
 import UserDocumentsModal from '../components/UserDocumentsModal';
-import { getRiders, updateUserStatus } from '../services/users.service';
+import { getRiders, getAllRiders, updateUserStatus } from '../services/users.service';
+import { downloadExcel } from '../utils/excel';
 import './RiderManagement.css';
 import { Toast } from '../components/toast';
 
@@ -59,6 +60,7 @@ const RiderManagement: React.FC = () => {
   const [pageSizeChoice, setPageSizeChoice] = useState(PAGE_SIZE);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
+  const [exporting, setExporting] = useState(false);
 
   const loadRiders = useCallback(async () => {
     try {
@@ -93,6 +95,49 @@ const RiderManagement: React.FC = () => {
   useEffect(() => {
     setPage(1);
   }, [searchQuery, filter]);
+
+  // Exports every rider matching the current filters, not just the visible
+  // page, with the table's columns minus Documents and Action (those are
+  // buttons, not data). Parcels are split into numeric columns so Excel can
+  // sum and sort them.
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const params: { search?: string; status?: string } = {};
+      if (searchQuery) params.search = searchQuery;
+      if (filter !== 'all') params.status = filter;
+      const res = await getAllRiders(params);
+      if (!res?.success || !Array.isArray(res.data)) {
+        setStatusError('Could not load riders for the download. Please try again.');
+        return;
+      }
+      const headers = [
+        'SN', 'Employee ID', 'Name', 'Carrier', 'Email', 'Phone', 'Location',
+        'Total Orders', 'Delivered', 'Returned', 'Payment', 'Status', 'Joined (BS)',
+      ];
+      const rows = (res.data as RiderUser[]).map((r, index) => [
+        index + 1,
+        r.carrierCode ? '' : r.employeeId || '',
+        r.name,
+        r.carrierCode === 'ncm' ? 'NCM' : r.carrierCode === 'upaya' ? 'Upaya' : r.carrierCode || '',
+        r.email,
+        r.phone,
+        r.location,
+        r.orders?.total ?? 0,
+        r.orders?.delivered ?? 0,
+        r.orders?.returned ?? 0,
+        r.payment,
+        r.status === 'active' ? 'Active' : 'Inactive',
+        toBsDate(r.joined) || '',
+      ]);
+      await downloadExcel(filter === 'active' ? 'riders-active.xlsx' : 'riders.xlsx', 'Riders', headers, rows);
+    } catch (err) {
+      console.error('Failed to export riders:', err);
+      setStatusError('Could not download riders. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const toggleRiderStatus = async (rider: RiderUser) => {
     const nextStatus = rider.status === 'active' ? 'inactive' : 'active';
@@ -192,7 +237,11 @@ const RiderManagement: React.FC = () => {
         actionLabel="Add new"
         actionIcon={<Plus size={16} />}
         onAction={() => navigate('/riders/new')}
-      />
+      >
+        <Button variant="secondary" onClick={handleExport} disabled={loading || exporting || total === 0}>
+          <Download size={16} /> {exporting ? 'Preparing…' : 'Download Excel'}
+        </Button>
+      </PageHeader>
 
       <div className="rider-filters">
         <SegmentedTabs

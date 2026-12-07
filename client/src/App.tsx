@@ -175,10 +175,10 @@ function App() {
           />
           {/* Per-sales-rep read of the orders list — scoped to every vendor a
               sales rep owns (vendors.sales_user_id) instead of one vendor.
-              Admin-side only: a sales actor uses their own SalesDashboard. */}
+              Super admin only: a sales actor uses their own SalesDashboard. */}
           <Route
             path="/sales-overview"
-            element={<RoleGuard allowedRoles={['super_admin', 'admin']}><SalesOverview /></RoleGuard>}
+            element={<RoleGuard allowedRoles={['super_admin']}><SalesOverview /></RoleGuard>}
           />
           <Route
             path="/branches/settlement"
@@ -256,6 +256,10 @@ function App() {
           <Route
             path="/vendors/new"
             element={<RoleGuard allowedRoles={['super_admin', 'admin', 'sales']}><VendorFormPage /></RoleGuard>}
+          />
+          <Route
+            path="/vendors/:id/view"
+            element={<RoleGuard allowedRoles={['super_admin', 'admin', 'accountant']}><VendorFormPage viewOnly /></RoleGuard>}
           />
           <Route
             path="/vendors/:id/edit"

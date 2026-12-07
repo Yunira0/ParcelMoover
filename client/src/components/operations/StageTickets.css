@@ -1,0 +1,151 @@
+.stage-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Wraps a page's parcel view so the Tickets tab can hide it without
+   unmounting (selections and scroll survive) or touching its flex layout. */
+.stage-orders-view {
+  display: contents;
+}
+
+.stage-orders-view[hidden] {
+  display: none;
+}
+
+/* Header toggle, styled like the top bar's Unclosed cmt button. */
+.stage-tickets-btn {
+  overflow: visible;
+  position: relative;
+}
+
+.stage-tickets-btn.is-active {
+  background: var(--color-background-primary-invert-default);
+  color: var(--color-text-primary);
+}
+
+.stage-tickets-badge {
+  align-items: center;
+  background-color: var(--color-background-primary-default);
+  border-radius: 9px;
+  box-shadow: 0 0 0 2px var(--color-background-surface);
+  color: var(--color-background-surface);
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: var(--font-weight-semi-bold);
+  height: 18px;
+  justify-content: center;
+  line-height: 1;
+  min-width: 18px;
+  padding: 0 5px;
+  pointer-events: none;
+  position: absolute;
+  right: -8px;
+  top: -8px;
+}
+
+.stage-tickets-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+
+.stage-tickets-all-link {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.stage-tickets-all-link:hover {
+  text-decoration: underline;
+}
+
+.stage-tickets .stage-tickets-id-cell {
+  font-weight: var(--font-weight-semi-bold);
+  white-space: nowrap;
+}
+
+.stage-tickets-vendor-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stage-tickets-vendor-cell small {
+  color: var(--color-text-caption);
+  font-size: var(--font-size-xs);
+}
+
+.stage-tickets-subject-cell {
+  overflow-wrap: anywhere;
+}
+
+/* Few enough columns to fit the page: wrap text rather than scroll sideways. */
+.stage-tickets .custom-table {
+  min-width: 0;
+}
+
+/* Phones: each ticket becomes a card - ID and status, then subject, vendor
+   and actions. The columns staff can find on the ticket itself are dropped. */
+@media (max-width: 768px) {
+  .stage-tickets thead,
+  .stage-tickets .stage-tickets-optional {
+    display: none;
+  }
+
+  .stage-tickets .custom-table,
+  .stage-tickets tbody {
+    display: block;
+  }
+
+  .stage-tickets tbody tr {
+    border-bottom: 1px solid var(--color-border-default);
+    display: grid;
+    gap: var(--space-2) var(--space-3);
+    grid-template-areas:
+      "id status"
+      "subject subject"
+      "vendor vendor"
+      "action action";
+    grid-template-columns: 1fr auto;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .stage-tickets tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stage-tickets tbody td {
+    border: 0;
+    min-height: 0;
+    min-width: 0;
+    padding: 0;
+  }
+
+  /* Loading and empty-state rows span the whole card. */
+  .stage-tickets tbody td[colspan] {
+    grid-column: 1 / -1;
+  }
+
+  .stage-tickets .stage-tickets-id-cell { grid-area: id; }
+  .stage-tickets .stage-tickets-status { grid-area: status; }
+  .stage-tickets .stage-tickets-subject-cell { grid-area: subject; }
+  .stage-tickets .stage-tickets-vendor { grid-area: vendor; }
+  .stage-tickets .stage-tickets-action { grid-area: action; }
+}
+
+.stage-tickets-error {
+  align-items: center;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--border-radius-modal);
+  color: var(--color-text-caption);
+  display: flex;
+  font-size: var(--font-size-sm);
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+}
